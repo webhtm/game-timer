@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Game Timer</title>
+    <style>
+        :root {
+            --bg-dark: #0a0c10;
+            --bg-panel: #161b22;
+            --accent: #238636;
+            --accent-hover: #2ea043;
+            --danger: #da3633;
+            --text-primary: #c9d1d9;
+            --border-color: #30363d;
+            --header-height: 60px;
+        }
+
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: var(--bg-dark);
+            color: var(--text-primary);
+            font-family: Trebuchet Ms;
+        }
+
+        /* Layout Structure */
+        .app-container {
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+            height: 100vh;
+            position: relative;
+        }
+
+        /* Header / Top Bar */
+        .top-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            height: var(--header-height);
+            background-color: var(--bg-panel);
+            border-bottom: 1px solid var(--border-color);
+            padding: 0 15px;
+            z-index: 1000;
+            transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .top-bar.hidden {
+            transform: translateY(-100%);
+        }
+
+        .nav-group {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        /* Timer Styling */
+        .timer-module {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #04FF002E;
+            padding: 4px 12px;
+            border-radius: 4px;
+            
+            min-width: 110px;
+        }
+
+        .timer-text {
+            font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+            font-size: 1.4rem;
+            font-weight: 600;
+            color: #fff;
+        }
+
+        
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 8px 12px;
+            border-radius: 6px;
+            border: 1px solid var(--border-color);
+            background-color: #21262d;
+            color: var(--text-primary);
+            font-size: 14px;
+            
+            cursor: pointer;
+            transition: all 0.2s;
+            white-space: nowrap;
+        }
+
+        .btn:hover {
+            background-color: #30363d;
+            border-color: #8b949e;
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .btn-success {
+            background-color: var(--accent);
+            border-color: rgba(240, 246, 252, 0.1);
+            color: #ffffff;
+        }
+
+        .btn-success:hover {
+            background-color: var(--accent-hover);
+        }
+
+        .btn svg {
+            width: 16px;
+            height: 16px;
+            fill: currentColor;
+        }
+
+        /* Viewport Area */
+        .main-viewport {
+            flex-grow: 1;
+            position: relative;
+            background-color: #000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #gameFrame {
+            width: 100%;
+            height: 100%;
+            border: none;
+            display: none;
+        }
+
+        .idle-screen {
+            text-align: center;
+            padding: 20px;
+        }
+
+        .idle-screen h1 {
+            font-size: 2rem;
+            margin-bottom: 10px;
+            color: #8b949e;
+        }
+
+        /* Modal / Dialogs */
+        .overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.8);
+            z-index: 2000;
+            align-items: center;
+            justify-content: center;
+            backdrop-filter: blur(4px);
+        }
+
+        .modal-content {
+            background-color: var(--bg-panel);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 24px;
+            width: 90%;
+            max-width: 480px;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+        }
+
+        .modal-content h2 {
+            margin-top: 0;
+            font-size: 1.25rem;
+            margin-bottom: 20px;
+        }
+
+        .form-section {
+            margin-bottom: 16px;
+        }
+
+        .form-label {
+            display: block;
+            margin-bottom: 6px;
+            font-size: 13px;
+            color: #8b949e;
+        }
+
+        .text-input {
+            width: 100%;
+            padding: 10px;
+            background-color: var(--bg-dark);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            color: var(--text-primary);
+            font-size: 14px;
+        }
+
+        .flex-row {
+            display: flex;
+            gap: 12px;
+        }
+
+        .modal-footer {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+            margin-top: 24px;
+        }
+
+        /* Responsive Mobile Behavior */
+        @media (max-width: 768px) {
+            .btn-text {
+                display: none; /* Hide text on mobile, icons only */
+            }
+            .btn {
+                padding: 10px;
+            }
+            .top-bar {
+                padding: 0 8px;
+            }
+            .nav-group {
+                gap: 5px;
+            }
+        }
+
+        /* Floating Toggle Trigger for full immersion */
+        .floating-trigger {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: var(--bg-panel);
+            border: 1px solid var(--border-color);
+            padding: 10px;
+            border-radius: 50%;
+            z-index: 1001;
+            opacity: 0.3;
+            transition: opacity 0.3s;
+        }
+        .floating-trigger:hover { opacity: 1; }
+    </style>
+</head>
+<body>
+
+<div class="app-container" id="app">
+    <!-- Header -->
+    <header class="top-bar" id="header">
+        <div class="nav-group">
+            <button class="btn btn-success" id="btnAddGame" onclick="toggleModal('gameModal', true)">
+                <svg viewBox="0 0 16 16"><path d="M8 0a1 1 0 0 1 1 1v6h6a1 1 0 1 1 0 2H9v6a1 1 0 1 1-2 0V9H1a1 1 0 0 1 0-2h6V1a1 1 0 0 1 1-1z"/></svg>
+                <span class="btn-text">Add Game</span>
+            </button>
+            <button class="btn" id="btnSetTime" onclick="openTimeSettings()">
+                <svg viewBox="0 0 16 16"><path d="M8 16A8 8 0 1 0 8 0a8 8 0 0 0 0 16zm.5-13v4.793l3.354 3.353-.708.708L7.5 8.207V3h1z"/></svg>
+                <span class="btn-text">Change Time</span>
+            </button>
+        </div>
+
+        <div class="timer-module">
+            <span class="timer-text" id="display">00:00</span>
+        </div>
+
+        <div class="nav-group">
+            <button class="btn" onclick="toggleUI()">
+                <svg viewBox="0 0 16 16"><path d="M10.5 8a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z"/><path d="M0 8s3-5.5 8-5.5S16 8 16 8s-3 5.5-8 5.5S0 8 0 8zm8 3.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z"/></svg>
+                <span class="btn-text">View</span>
+            </button>
+            <button class="btn" id="btnFull">
+                <svg viewBox="0 0 16 16"><path d="M1.5 1a.5.5 0 0 0-.5.5v4a.5.5 0 0 1-1 0v-4A1.5 1.5 0 0 1 1.5 0h4a.5.5 0 0 1 0 1h-4zM10 .5a.5.5 0 0 1 .5-.5h4A1.5 1.5 0 0 1 16 1.5v4a.5.5 0 0 1-1 0v-4a.5.5 0 0 0-.5-.5h-4a.5.5 0 0 1-.5-.5zM.5 10a.5.5 0 0 1 .5.5v4a.5.5 0 0 0 .5.5h4a.5.5 0 0 1 0 1h-4A1.5 1.5 0 0 1 0 14.5v-4a.5.5 0 0 1 .5-.5zm15 0a.5.5 0 0 1 .5.5v4a1.5 1.5 0 0 1-1.5 1.5h-4a.5.5 0 0 1 0-1h4a.5.5 0 0 0 .5-.5v-4a.5.5 0 0 1 .5-.5z"/></svg>
+                <span class="btn-text">Fullscreen</span>
+            </button>
+            <button class="btn" onclick="restartSession()">
+                <svg viewBox="0 0 16 16"><path fill-rule="evenodd" d="M8 3a5 5 0 1 0 4.546 2.914.5.5 0 0 1 .908-.417A6 6 0 1 1 8 2v1z"/><path d="M8 4.466V.534a.25.25 0 0 1 .41-.192l2.36 1.966c.12.1.12.284 0 .384L8.41 4.658A.25.25 0 0 1 8 4.466z"/></svg>
+                <span class="btn-text">Restart</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Game Area -->
+    <main class="main-viewport" id="viewport">
+        <div class="idle-screen" id="idle">
+            <h1>Load a game</h1>
+            <p>Load a game via URL or HTML file to begin.</p>
+        </div>
+        <iframe id="gameFrame" allow="autoplay; fullscreen; keyboard"></iframe>
+    </main>
+
+    <button class="floating-trigger" id="floatBtn" style="display:none;" onclick="toggleUI()">
+        <svg viewBox="0 0 16 16" width="20" height="20" fill="white"><path d="M10.5 8a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z"/><path d="M0 8s3-5.5 8-5.5S16 8 16 8s-3 5.5-8 5.5S0 8 0 8zm8 3.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z"/></svg>
+    </button>
+</div>
+
+<!-- Modal: Add Game -->
+<div class="overlay" id="gameModal">
+    <div class="modal-content">
+        <h2>Load Game</h2>
+        <div class="form-section">
+            <label class="form-label">Game Website URL</label>
+            <input type="text" id="urlInput" class="text-input" placeholder="https://example.com/play">
+        </div>
+        <div style="text-align: center; margin-bottom: 16px; color: #484f58;">— OR —</div>
+        <div class="form-section">
+            <label class="form-label">Upload Offline HTML File</label>
+            <input type="file" id="fileInput" accept=".html" style="display:none;">
+            <button class="btn" style="width:100%" onclick="document.getElementById('fileInput').click()">
+                <svg viewBox="0 0 16 16"><path d="M.5 9.9a.5.5 0 0 1 .5.5v2.5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-2.5a.5.5 0 0 1 1 0v2.5a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2v-2.5a.5.5 0 0 1 .5-.5z"/><path d="M7.646 1.146a.5.5 0 0 1 .708 0l3 3a.5.5 0 0 1-.708.708L8.5 2.707V11.5a.5.5 0 0 1-1 0V2.707L5.354 4.854a.5.5 0 1 1-.708-.708l3-3z"/></svg>
+                Choose HTML File
+            </button>
+            <div id="fileName" style="font-size: 12px; color: var(--accent); margin-top: 5px;"></div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn" onclick="toggleModal('gameModal', false)">Cancel</button>
+            <button class="btn btn-success" onclick="confirmLoad()">Play</button>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Change Time -->
+<div class="overlay" id="timeModal">
+    <div class="modal-content">
+        <h2>Timer Settings</h2>
+        <p style="font-size: 12px; color: var(--danger); margin-bottom: 15px;">Changing will restart game.</p>
+        <div class="flex-row">
+            <div class="form-section" style="flex:1">
+                <label class="form-label">Minutes</label>
+                <input type="number" id="minInput" class="text-input" value="10" min="0">
+            </div>
+            <div class="form-section" style="flex:1">
+                <label class="form-label">Seconds</label>
+                <input type="number" id="secInput" class="text-input" value="0" min="0" max="59">
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn" onclick="toggleModal('timeModal', false)">Cancel</button>
+            <button class="btn btn-success" onclick="applyTimeAndRestart()">Apply & Restart</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    /** 
+     * GLOBAL STATE 
+     */
+    let timerRef = null;
+    let secondsLeft = 600; // Default 10 mins
+    let activeSource = { type: 'none', payload: null };
+    let isHeaderHidden = false;
+
+    const UI = {
+        header: document.getElementById('header'),
+        display: document.getElementById('display'),
+        frame: document.getElementById('gameFrame'),
+        idle: document.getElementById('idle'),
+        app: document.getElementById('app'),
+        floatBtn: document.getElementById('floatBtn'),
+        fileInfo: document.getElementById('fileName')
+    };
+
+    
+    function launchGame() {
+        // 1. Terminate any current processes
+        UI.frame.src = "about:blank";
+        clearInterval(timerRef);
+        
+        // 2. Prepare viewport
+        UI.idle.style.display = 'none';
+        UI.frame.style.display = 'block';
+
+        // 3. Load content
+        if (activeSource.type === 'url') {
+            UI.frame.src = activeSource.payload;
+        } else if (activeSource.type === 'file') {
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const blob = new Blob([e.target.result], { type: 'text/html' });
+                UI.frame.src = URL.createObjectURL(blob);
+            };
+            reader.readAsText(activeSource.payload);
+        }
+
+        // 4. Start Timer
+        updateDisplay();
+        timerRef = setInterval(tick, 1000);
+    }
+
+    function tick() {
+        if (secondsLeft <= 0) {
+            selfDestruct();
+            return;
+        }
+        secondsLeft--;
+        updateDisplay();
+    }
+
+    function updateDisplay() {
+        const m = Math.floor(secondsLeft / 60);
+        const s = secondsLeft % 60;
+        UI.display.textContent = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    function selfDestruct() {
+        clearInterval(timerRef);
+        
+        // Complete clean-up of the game environment
+        UI.frame.src = "about:blank";
+        UI.frame.style.display = 'none';
+        
+        UI.idle.innerHTML = `
+            <h1 style="color:var(--danger)">SESSION EXPIRED</h1>
+            <p>The game environment has been terminated to save resources.</p>
+            <button class="btn btn-success" onclick="restartSession()">Restart Game</button>
+        `;
+        UI.idle.style.display = 'block';
+
+        // Reset Header view
+        if (isHeaderHidden) toggleUI();
+        if (document.fullscreenElement) document.exitFullscreen();
+    }
+
+    /**
+     * UI & MODAL LOGIC
+     */
+    function toggleModal(id, show) {
+        document.getElementById(id).style.display = show ? 'flex' : 'none';
+    }
+
+    document.getElementById('fileInput').addEventListener('change', function(e) {
+        if(this.files[0]) UI.fileInfo.textContent = `Selected: ${this.files[0].name}`;
+    });
+
+    function confirmLoad() {
+        const urlVal = document.getElementById('urlInput').value.trim();
+        const fileInput = document.getElementById('fileInput');
+
+        if (fileInput.files.length > 0) {
+            activeSource = { type: 'file', payload: fileInput.files[0] };
+        } else if (urlVal) {
+            let sanitized = urlVal.startsWith('http') ? urlVal : `https://${urlVal}`;
+            activeSource = { type: 'url', payload: sanitized };
+        } else {
+            return alert("Please provide a valid game source.");
+        }
+
+        toggleModal('gameModal', false);
+        launchGame();
+    }
+
+    function openTimeSettings() {
+        // Enforce the "restart to change" rule
+        toggleModal('timeModal', true);
+    }
+
+    function applyTimeAndRestart() {
+        const m = parseInt(document.getElementById('minInput').value) || 0;
+        const s = parseInt(document.getElementById('secInput').value) || 0;
+        
+        secondsLeft = (m * 60) + s;
+        toggleModal('timeModal', false);
+        
+        if (activeSource.type !== 'none') {
+            launchGame();
+        } else {
+            updateDisplay();
+        }
+    }
+
+    function restartSession() {
+        if (activeSource.type === 'none') {
+            toggleModal('gameModal', true);
+        } else {
+            launchGame();
+        }
+    }
+
+    /**
+     * VIEW & FULLSCREEN
+     */
+    function toggleUI() {
+        isHeaderHidden = !isHeaderHidden;
+        UI.header.classList.toggle('hidden', isHeaderHidden);
+        UI.floatBtn.style.display = isHeaderHidden ? 'block' : 'none';
+    }
+
+    document.getElementById('btnFull').addEventListener('click', () => {
+        if (!document.fullscreenElement) {
+            UI.app.requestFullscreen();
+        } else {
+            document.exitFullscreen();
+        }
+    });
+
+    // Handle Esc / Back Button Events
+    function showHeader() {
+        if (isHeaderHidden) toggleUI();
+    }
+
+    // Listen for fullscreen exit (which happens on Esc or certain mobile back actions)
+    document.addEventListener('fullscreenchange', () => {
+        if (!document.fullscreenElement) showHeader();
+    });
+
+    // Mobile specific: Push state to intercept back button
+    window.addEventListener('popstate', function(e) {
+        if (isHeaderHidden) {
+            showHeader();
+            history.pushState(null, null, window.location.pathname);
+        }
+    });
+    history.pushState(null, null, window.location.pathname);
+
+</script>
+
+</body>
+</html>
